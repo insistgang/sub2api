@@ -9,12 +9,13 @@ import (
 // Official Standard/30-minute cache rates. Keep these separate from older
 // Astra/Sol prices; dynamic and operator price cards remain authoritative.
 // Source: https://developers.openai.com/api/docs/pricing#text-tokens
-var openAIGPT62FallbackPrices = map[string]*LiteLLMModelPricing{
-	"gpt-6.2-astra": newGPT62FallbackPrice(8e-6),
-	"gpt-6.2-sol":   newGPT62FallbackPrice(2e-6),
+var openAIGPT62PlusFallbackPrices = map[string]*LiteLLMModelPricing{
+	"gpt-6.3-astra": newGPT62PlusFallbackPrice(8e-6),
+	"gpt-6.2-astra": newGPT62PlusFallbackPrice(8e-6),
+	"gpt-6.2-sol":   newGPT62PlusFallbackPrice(2e-6),
 }
 
-func newGPT62FallbackPrice(input float64) *LiteLLMModelPricing {
+func newGPT62PlusFallbackPrice(input float64) *LiteLLMModelPricing {
 	return &LiteLLMModelPricing{
 		InputCostPerToken: input, InputCostPerTokenPriority: input * 2,
 		OutputCostPerToken: input * 5, OutputCostPerTokenPriority: input * 10,

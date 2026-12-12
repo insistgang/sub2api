@@ -22,9 +22,13 @@ import (
 
 func TestGPT62ResponsesBridgesKeepToolsImagesAndStreaming(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		for _, accountType := range []string{AccountTypeAPIKey, AccountTypeOAuth} {
-			for _, effort := range []string{"max", "ultra"} {
+			efforts := []string{"max", "ultra"}
+			if model == "gpt-6.3-astra" {
+				efforts = []string{"max", "low"}
+			}
+			for _, effort := range efforts {
 				for _, stream := range []bool{false, true} {
 					for _, messages := range []bool{false, true} {
 						t.Run(fmt.Sprintf("%s/%s/%s/stream=%t/messages=%t", model, accountType, effort, stream, messages), func(t *testing.T) {
@@ -74,7 +78,7 @@ func TestGPT62ResponsesBridgesKeepToolsImagesAndStreaming(t *testing.T) {
 }
 
 func TestGPT62ChatOnlyFallbacksRejectTools(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		for _, responses := range []bool{false, true} {
 			body := []byte(`{"model":"public","max_tokens":100,"messages":[{"role":"user","content":"hi"}],"tools":[{"name":"lookup","input_schema":{"type":"object"}}]}`)
 			if responses {
@@ -98,7 +102,7 @@ func TestGPT62ChatOnlyFallbacksRejectTools(t *testing.T) {
 }
 
 func TestGPT62WebSocketMappedTurnsRejectNoneAnd12h(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		for _, field := range []string{`"reasoning":{"effort":"none"}`, `"prompt_cache_options":{"ttl":"12h"}`} {
 			t.Run(model+"/"+field, func(t *testing.T) {
 				controlCtx, cancel := context.WithCancelCause(context.Background())

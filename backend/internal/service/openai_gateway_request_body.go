@@ -1335,7 +1335,7 @@ func normalizeOpenAIOAuthResponsesCompatibilityBody(body []byte) ([]byte, bool, 
 }
 
 func normalizeGPT6ResponsesSampling(body []byte, model string) ([]byte, bool, error) {
-	if (!openai.IsGPT62ModelSpelling(model) && !openai.IsGPT6SolOrLunaModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && !openai.IsGPT61TerraModelSpelling(model)) || gjson.GetBytes(body, "reasoning.effort").String() == "none" {
+	if (!openai.IsGPT62PlusModelSpelling(model) && !openai.IsGPT6SolOrLunaModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && !openai.IsGPT61TerraModelSpelling(model)) || gjson.GetBytes(body, "reasoning.effort").String() == "none" {
 		return body, false, nil
 	}
 	out := body
@@ -1378,7 +1378,7 @@ func normalizeOpenAIResponsesReasoningMode(body []byte, model string) ([]byte, b
 	if model == "" {
 		model = gjson.GetBytes(body, "model").String()
 	}
-	if err := validateGPT62CompatRequest(body, model); err != nil {
+	if err := validateGPT62PlusCompatRequest(body, model); err != nil {
 		return body, false, err
 	}
 	if openai.IsGPT61TerraModelSpelling(model) {
@@ -2619,8 +2619,8 @@ func supportsOpenAIReasoningEffortMax(model string) bool {
 // model-specific validation, including Terra, before conversion can discard
 // unsupported explicit effort selections or disabled thinking.
 func validateGPT61SolCompatRequest(body []byte, model string) error {
-	if openai.IsGPT62ModelSpelling(model) {
-		return validateGPT62CompatRequest(body, model)
+	if openai.IsGPT62PlusModelSpelling(model) {
+		return validateGPT62PlusCompatRequest(body, model)
 	}
 	if openai.IsGPT61TerraModelSpelling(model) {
 		return validateGPT61TerraCompatRequest(body, model)
@@ -2646,23 +2646,52 @@ func validateGPT61SolCompatRequest(body []byte, model string) error {
 	return nil
 }
 
-func validateGPT62CompatRequest(body []byte, model string) error {
-	if !openai.IsGPT62ModelSpelling(model) {
+func validateGPT62PlusCompatRequest(body []byte, model string) error {
+	base, aliasEffort := openai.GPT62PlusModelIdentity(model)
+	if base == "" {
 		return nil
 	}
 	if strings.EqualFold(strings.TrimSpace(gjson.GetBytes(body, "prompt_cache_options.ttl").String()), "12h") {
 		return fmt.Errorf("%s: 12h cache retention cannot be billed; use prompt_cache_options.ttl=30m", model)
 	}
-	for _, path := range []string{"reasoning.effort", "reasoning_effort", "output_config.effort"} {
-		if err := openai.ValidateGPT62ReasoningEffort(model, gjson.GetBytes(body, path).String()); err != nil {
+	_, requestedEffort := openai.GPT62PlusModelIdentity(gjson.GetBytes(body, "model").String())
+	if base == "gpt-6.3-astra" {
+		switch tier := strings.ToLower(strings.TrimSpace(gjson.GetBytes(body, "service_tier").String())); tier {
+		case "ultrafast", "flex":
+			return fmt.Errorf("%s does not support service_tier %q; use default or priority", base, tier)
+		}
+	}
+	persistent := base == "gpt-6.3-astra" && gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject()
+	wireEffort := gjson.GetBytes(body, "reasoning.effort").String()
+	// Codex Persistent turns intentionally send "disabled" as a wire
+	// sentinel. Keep the original payload for the Codex upstream, while
+	// rejecting conflicting fixed efforts and ordinary disabled requests.
+	if base == "gpt-6.3-astra" && !persistent && wireEffort == "disabled" &&
+		gjson.GetBytes(body, "reasoning.context").String() == "all_turns" {
+		metadata := gjson.GetBytes(body, "client_metadata."+openAIWSTurnMetadataHeader)
+		if metadata.Type == gjson.String && gjson.Valid(metadata.Str) &&
+			gjson.Get(metadata.Str, "reasoning_effort").String() == "persistent" {
+			persistent = true
+			wireEffort = ""
+		}
+	}
+	for _, effort := range []string{aliasEffort, requestedEffort, wireEffort,
+		gjson.GetBytes(body, "reasoning_effort").String(),
+		gjson.GetBytes(body, "output_config.effort").String()} {
+		if effort == "" {
+			continue
+		}
+		if persistent {
+			return fmt.Errorf("%s: omit reasoning effort when using persistent reasoning", base)
+		}
+		if err := openai.ValidateGPT62PlusReasoningEffort(base, effort); err != nil {
 			return err
 		}
 	}
 	if gjson.GetBytes(body, "thinking.type").String() == "disabled" {
-		return openai.ValidateGPT62ReasoningEffort(model, "none")
+		return openai.ValidateGPT62PlusReasoningEffort(base, "none")
 	}
-	_, effort := openai.GPT62ModelIdentity(gjson.GetBytes(body, "model").String())
-	return openai.ValidateGPT62ReasoningEffort(model, effort)
+	return nil
 }
 
 // Validate before bridge conversion can erase unsupported explicit effort values.

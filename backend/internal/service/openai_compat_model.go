@@ -8,7 +8,7 @@ import (
 )
 
 func NormalizeOpenAICompatRequestedModel(model string) string {
-	if base, _ := openai.GPT62ModelIdentity(model); base != "" {
+	if base, _ := openai.GPT62PlusModelIdentity(model); base != "" {
 		return base
 	}
 	if openai.IsGPT61TerraModelSpelling(model) {
@@ -31,7 +31,7 @@ func NormalizeOpenAICompatRequestedModel(model string) string {
 
 func applyOpenAICompatModelNormalization(req *apicompat.AnthropicRequest) {
 	if req != nil {
-		if base, effort := openai.GPT62ModelIdentity(req.Model); base != "" {
+		if base, effort := openai.GPT62PlusModelIdentity(req.Model); base != "" {
 			req.Model = base
 			if effort != "" {
 				if req.OutputConfig == nil {
