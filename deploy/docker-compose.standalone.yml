@@ -10,11 +10,18 @@
 #   3. Access: http://localhost:8080
 # =============================================================================
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   sub2api:
     image: weishaw/sub2api:latest
     container_name: sub2api
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     ulimits:

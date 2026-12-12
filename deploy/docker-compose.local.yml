@@ -19,6 +19,12 @@
 #   4. docker-compose -f docker-compose.local.yml up -d
 # =============================================================================
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # ===========================================================================
   # Sub2API Application
@@ -27,6 +33,7 @@ services:
     image: weishaw/sub2api:latest
     container_name: sub2api
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     ulimits:
@@ -226,6 +233,7 @@ services:
     image: postgres:18-alpine
     container_name: sub2api-postgres
     restart: unless-stopped
+    logging: *default-logging
     ulimits:
       nofile:
         soft: 100000
@@ -257,6 +265,7 @@ services:
     image: redis:8-alpine
     container_name: sub2api-redis
     restart: unless-stopped
+    logging: *default-logging
     ulimits:
       nofile:
         soft: 100000

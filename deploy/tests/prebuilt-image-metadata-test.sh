@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory(prefix='sub2api-prebuilt-test-') as directory:
     root = Path(directory)
     binary = root / 'sub2api'
     binary.write_text('#!/bin/sh\nprintf "%s\\n" "Sub2API test-version (commit: test-commit, built: test-date)"\n')
+    binary.chmod(0o755)  # COPY --chmod now supplies the image mode; this fixture simulates that mode.
     command = command.replace('/app/sub2api', str(binary)).replace('/tmp/sub2api-version', str(root / 'version'))
     expected = dict(VERSION='test-version', COMMIT='test-commit', BUILD_DATE='test-date',
                     BINARY_SHA256=hashlib.sha256(binary.read_bytes()).hexdigest())

@@ -26,6 +26,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Check fixed-runtime releases and log limits
+        run: |
+          /bin/bash -n deploy/build-release.sh
+          /bin/bash -n deploy/install-release.sh
+          /bin/sh deploy/tests/docker-copy-layer-test.sh
+          docker compose version
+          /bin/sh deploy/tests/docker-compose-logging-test.sh
+          python3 -B -m unittest discover -s deploy/tests -p 'test_release*.py'
       - name: Check Docker Compose simple mode environment
         run: /bin/sh deploy/tests/docker-compose-simple-mode-env-test.sh
       - uses: actions/setup-go@v6

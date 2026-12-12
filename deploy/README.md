@@ -10,6 +10,8 @@ This directory contains files for deploying Sub2API on Linux servers and Apple-s
 | **Apple container** | Native local stack on macOS 26 | Not needed (auto-setup) |
 | **Binary Install** | Production servers, systemd | Web-based wizard |
 
+For the existing WorkBuddy deployment, use the [fixed-runtime release and rollback guide](WORKBUDDY_RELEASE.md). It covers deployment previews, image retention and log rotation.
+
 ## Files
 
 | File | Description |
