@@ -68,6 +68,19 @@ describe('useModelWhitelist', () => {
     }
   })
 
+  it('offers GPT-6.3 Astra with an identity mapping and no Sol alias', () => {
+    const models = getModelsByPlatform('openai')
+    const mappings = getPresetMappingsByPlatform('openai')
+
+    expect(models).toContain('gpt-6.3-astra')
+    expect(models).not.toContain('gpt-6.3-sol')
+    expect(mappings).toContainEqual(expect.objectContaining({
+      label: 'GPT-6.3 Astra',
+      from: 'gpt-6.3-astra',
+      to: 'gpt-6.3-astra'
+    }))
+  })
+
   it('openai 模型列表不再暴露已下线的 ChatGPT 登录 Codex 模型', () => {
     const models = getModelsByPlatform('openai')
 

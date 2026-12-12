@@ -390,7 +390,7 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		}
 		upstreamModel := normalizeOpenAIModelForUpstream(account, account.GetMappedModel(requestModel))
 		for _, candidate := range [][]byte{trimmed, normalized} {
-			if err := validateGPT62CompatRequest(candidate, upstreamModel); err != nil {
+			if err := validateGPT62PlusCompatRequest(candidate, upstreamModel); err != nil {
 				return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, err.Error(), err)
 			}
 		}

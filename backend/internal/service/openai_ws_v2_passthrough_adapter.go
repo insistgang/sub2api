@@ -743,7 +743,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 	capturedSessionModel := openAIWSPassthroughPolicyModelForFrame(account, firstClientMessage)
 	for _, candidate := range [][]byte{originalFirstClientMessage, firstClientMessage} {
-		if err := validateGPT62CompatRequest(candidate, capturedSessionModel); err != nil {
+		if err := validateGPT62PlusCompatRequest(candidate, capturedSessionModel); err != nil {
 			return NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, err.Error(), err)
 		}
 	}
@@ -1100,7 +1100,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			}
 			if isResponseCreate {
 				for _, candidate := range [][]byte{originalPayload, payload} {
-					if err := validateGPT62CompatRequest(candidate, model); err != nil {
+					if err := validateGPT62PlusCompatRequest(candidate, model); err != nil {
 						return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, err.Error(), err)
 					}
 				}

@@ -1577,6 +1577,17 @@ function generateOpenCodeConfig(platform: string, baseUrl: string, apiKey: strin
     }
   }
   const openaiModels = {
+    'gpt-6.3-astra': {
+      name: 'GPT-6.3 Astra',
+      options: { store: false, reasoningEffort: 'medium' },
+      variants: {
+        low: { reasoningEffort: 'low' },
+        medium: { reasoningEffort: 'medium' },
+        high: { reasoningEffort: 'high' },
+        xhigh: { reasoningEffort: 'xhigh' },
+        max: { reasoningEffort: 'max' }
+      }
+    },
     'gpt-6.1-terra': {
       name: 'GPT-6.1 Terra',
       options: { store: false },

@@ -13,7 +13,7 @@ import (
 )
 
 func TestGPT62PricingFallbackAndLongContext(t *testing.T) {
-	for model, inputRate := range map[string]float64{"gpt-6.2-astra": 8e-6, "gpt-6.2-sol": 2e-6} {
+	for model, inputRate := range map[string]float64{"gpt-6.3-astra": 8e-6, "gpt-6.2-astra": 8e-6, "gpt-6.2-sol": 2e-6} {
 		for source, svc := range map[string]*BillingService{
 			"static":                newTestBillingService(),
 			"missing dynamic entry": NewBillingService(&config.Config{}, &PricingService{pricingData: map[string]*LiteLLMModelPricing{"gpt-5.4": {InputCostPerToken: 99e-6, OutputCostPerToken: 99e-6}}}),
@@ -83,7 +83,7 @@ func TestGPT62BundledPriceResource(t *testing.T) {
 	require.NoError(t, err)
 	prices, err := (&PricingService{}).parsePricingData(body)
 	require.NoError(t, err)
-	for model, inputRate := range map[string]float64{"gpt-6.2-astra": 8e-6, "gpt-6.2-sol": 2e-6} {
+	for model, inputRate := range map[string]float64{"gpt-6.3-astra": 8e-6, "gpt-6.2-astra": 8e-6, "gpt-6.2-sol": 2e-6} {
 		price := prices[model]
 		require.NotNil(t, price)
 		require.InDelta(t, inputRate, price.InputCostPerToken, 1e-15)

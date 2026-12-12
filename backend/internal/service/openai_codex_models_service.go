@@ -555,7 +555,7 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		descriptor.Slug = modelID
 		descriptor.officialMetadata = openai.CodexGPT61TerraMetadata
 	}
-	if base, _ := openai.GPT62ModelIdentity(modelID); base != "" {
+	if base, _ := openai.GPT62PlusModelIdentity(modelID); base != "" {
 		// Verified Codex discovery limits differ from the standalone API window.
 		// These are gateway defaults; account metadata is applied afterward.
 		low, xhigh := "low", "xhigh"
@@ -568,7 +568,12 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		}
 		descriptor.MaxContextWindow = 872_000
 		descriptor.MaxOutputTokens = 128_000
-		descriptor.InputModalities = []string{"text", "image"}
+		descriptor.InputModalities = codexMultimodalInputs(base)
+		if base == "gpt-6.3-astra" {
+			descriptor.SupportsImageDetailOriginal = true
+			descriptor.WebSearchToolType = "text_and_image"
+			descriptor.ExperimentalSupportedTools = []string{"request_user_input_async", "send_message_to_user_async", "clock", "literature_search_query", "multi_agent_v2_in_code_mode"}
+		}
 		descriptor.ApplyPatchToolType = &freeform
 		descriptor.CompHash = "3000"
 		descriptor.SupportsSearchTool = true
@@ -586,6 +591,13 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		descriptor.ContextWindow = 500_000
 	}
 	return descriptor
+}
+
+func codexMultimodalInputs(modelID string) []string {
+	if base, _ := openai.GPT62PlusModelIdentity(modelID); base == "gpt-6.3-astra" {
+		return []string{"text", "image", "audio"}
+	}
+	return []string{"text", "image"}
 }
 
 func configuredCodexServiceTiersForModel(modelID string) []configuredCodexServiceTier {
@@ -684,11 +696,14 @@ func configuredCodexGPTReasoningLevels(modelID string) []configuredCodexReasonin
 			Description: "Maximum reasoning depth for complex tasks",
 		})
 	}
-	if openai.IsGPT62ModelSpelling(modelID) || isOpenAIGPT6AstraModel(modelID) || openai.IsGPT61SolModelSpelling(modelID) || normalized == "gpt-5.6-sol" || normalized == "gpt-5.6-terra" {
+	if openai.IsGPT62PlusModelSpelling(modelID) || isOpenAIGPT6AstraModel(modelID) || openai.IsGPT61SolModelSpelling(modelID) || normalized == "gpt-5.6-sol" || normalized == "gpt-5.6-terra" {
 		levels = append(levels, configuredCodexReasoningLevel{
 			Effort:      "ultra",
 			Description: "Maximum reasoning with automatic task delegation",
 		})
+	}
+	if base, _ := openai.GPT62PlusModelIdentity(modelID); base == "gpt-6.3-astra" {
+		levels = append(levels, configuredCodexReasoningLevel{Effort: "persistent", Description: configuredCodexReasoningLevelDescription("persistent")})
 	}
 	return levels
 }
@@ -1027,9 +1042,9 @@ func buildCodexModelsManifest(
 		seen[modelID] = struct{}{}
 		descriptor := newConfiguredCodexModelDescriptor(metadataModelID)
 		descriptor.Slug = modelID
-		// Preserve legacy nil-map=false behavior; only GPT-6.2 has a new
+		// Preserve legacy nil-map=false behavior; only GPT-6.2 and 6.3 have a
 		// synthesized search default. Explicit account metadata still wins below.
-		if searchToolModels != nil || !openai.IsGPT62ModelSpelling(metadataModelID) {
+		if searchToolModels != nil || !openai.IsGPT62PlusModelSpelling(metadataModelID) {
 			descriptor.SupportsSearchTool = searchToolModels[modelID]
 		}
 		if metadata, ok := modelMetadata[modelID]; ok {
@@ -1038,7 +1053,7 @@ func buildCodexModelsManifest(
 		if imageInputModels[modelID] {
 			// Apply the capability-derived modality after upstream metadata so
 			// a stale official Astra snapshot cannot downgrade the catalog.
-			descriptor.InputModalities = []string{"text", "image"}
+			descriptor.InputModalities = codexMultimodalInputs(metadataModelID)
 		}
 		if metadataModelID != modelID {
 			descriptor.DisplayName = modelID
@@ -2125,6 +2140,7 @@ func CodexModelsManifestETag(body []byte) string {
 }
 
 var apiKeyCodexModelsWithoutResponsesLite = map[string]struct{}{
+	"gpt-6.3-astra": {},
 	"gpt-6.2-astra": {},
 	"gpt-6.2-sol":   {},
 	"gpt-6.1-terra": {},
@@ -2163,7 +2179,7 @@ func adjustAPIKeyCodexModelsManifest(body []byte, account *Account) ([]byte, err
 		if account != nil {
 			target = account.GetMappedModel(slug)
 		}
-		if base, _ := openai.GPT62ModelIdentity(target); base != "" {
+		if base, _ := openai.GPT62PlusModelIdentity(target); base != "" {
 			target = base
 		}
 		if isOpenAIGPT6AstraModel(target) {
@@ -2478,10 +2494,10 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		descriptor := newConfiguredCodexModelDescriptor(slug)
 		descriptor.SupportsSearchTool = shouldForwardOpenAIResponsesViaRawChatCompletions(account)
 		if accountCodexModelSupportsImageInput(account, slug) {
-			descriptor.InputModalities = []string{"text", "image"}
+			descriptor.InputModalities = codexMultimodalInputs(slug)
 		}
 		if forceOfficialImage {
-			descriptor.InputModalities = []string{"text", "image"}
+			descriptor.InputModalities = codexMultimodalInputs(slug)
 			descriptor.SupportsImageDetailOriginal = true
 		}
 		defaultBody, err := json.Marshal(descriptor)
@@ -2507,7 +2523,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			modelChanged = merged || modelChanged
 		}
 		if forceOfficialImage {
-			modalities, err := json.Marshal([]string{"text", "image"})
+			modalities, err := json.Marshal(descriptor.InputModalities)
 			if err != nil {
 				return nil, fmt.Errorf("encode input modalities for model %q: %w", slug, err)
 			}

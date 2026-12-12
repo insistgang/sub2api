@@ -39,6 +39,21 @@ describe('API key client setup configuration', () => {
     }
   })
 
+  it('exports GPT-6.3 Astra with its supported API reasoning efforts', async () => {
+    const wrapper = openModal('openai')
+    await selectClient(wrapper, 'keys.useKeyModal.cliTabs.opencode')
+    const model = JSON.parse(wrapper.find('pre code').text()).provider.openai.models['gpt-6.3-astra']
+
+    expect(model).toMatchObject({
+      name: 'GPT-6.3 Astra',
+      options: { store: false, reasoningEffort: 'medium' }
+    })
+    expect(Object.keys(model.variants).sort()).toEqual(['low', 'medium', 'high', 'xhigh', 'max'].sort())
+    for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) {
+      expect(model.variants[effort].reasoningEffort).toBe(effort)
+    }
+  })
+
   it('loads the Codex model catalog correctly when the site base ends in v1beta', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => '{"models":[{"slug":"gpt-6.1-terra"}]}' })
     vi.stubGlobal('fetch', fetchMock)

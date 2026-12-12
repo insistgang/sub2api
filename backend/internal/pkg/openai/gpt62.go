@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// GPT62ModelIdentity recognizes the published IDs and local effort/compact
+// GPT62PlusModelIdentity recognizes the published IDs and local effort/compact
 // aliases. Unknown suffixes must not claim another model's capabilities.
-func GPT62ModelIdentity(model string) (base, effort string) {
+func GPT62PlusModelIdentity(model string) (base, effort string) {
 	canonical := CanonicalizeOpenAIModelAliasSpelling(model)
-	for _, candidate := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, candidate := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		if canonical == candidate {
 			return candidate, ""
 		}
@@ -18,6 +18,10 @@ func GPT62ModelIdentity(model string) (base, effort string) {
 			continue
 		}
 		switch suffix {
+		case "persistent":
+			if candidate == "gpt-6.3-astra" {
+				return candidate, suffix
+			}
 		case "openai-compact":
 			return candidate, ""
 		case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
@@ -27,14 +31,32 @@ func GPT62ModelIdentity(model string) (base, effort string) {
 	return "", ""
 }
 
-func IsGPT62ModelSpelling(model string) bool {
-	base, _ := GPT62ModelIdentity(model)
+func IsGPT62PlusModelSpelling(model string) bool {
+	base, _ := GPT62PlusModelIdentity(model)
 	return base != ""
 }
 
-func ValidateGPT62ReasoningEffort(model, effort string) error {
-	base, aliasEffort := GPT62ModelIdentity(model)
+// IsGPT62ModelSpelling limits 6.2-specific Ultra and Ultrafast policies.
+func IsGPT62ModelSpelling(model string) bool {
+	base, _ := GPT62PlusModelIdentity(model)
+	return base == "gpt-6.2-astra" || base == "gpt-6.2-sol"
+}
+
+func ValidateGPT62PlusReasoningEffort(model, effort string) error {
+	base, aliasEffort := GPT62PlusModelIdentity(model)
 	if base == "" {
+		return nil
+	}
+	// Ultra and Persistent are Codex workflows. GPT-6.3 accepts only
+	// fixed inference efforts on the wire, or an omitted effort.
+	if base == "gpt-6.3-astra" {
+		for _, value := range []string{aliasEffort, strings.ToLower(strings.TrimSpace(effort))} {
+			switch value {
+			case "", "low", "medium", "high", "xhigh", "max":
+			default:
+				return fmt.Errorf("%s does not support reasoning effort %q; use low, medium, high, xhigh or max", base, value)
+			}
+		}
 		return nil
 	}
 	if aliasEffort == "none" || aliasEffort == "minimal" {
